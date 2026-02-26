@@ -1,7 +1,14 @@
 __pycache__/
 *.pyc
 *.db
-.env
 *.egg-info/
 dist/
 build/
+
+# MoneyBoard
+node_modules/
+moneyboard/server/dist/
+moneyboard/server/.env
+moneyboard/client/dist/
+moneyboard/server/src/prisma/migrations/
+*.log

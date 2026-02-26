@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountOwner {
+  ME
+  PARTNER
+  JOINT
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+enum Frequency {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum SavingsType {
+  GEMEL
+  HISHTALMUT
+}
+
+enum BonusStatus {
+  EXPECTED
+  RECEIVED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  createdAt DateTime @default(now())
+
+  bankAccounts   BankAccount[]
+  recurringRules RecurringRule[]
+  categories     Category[]
+  investments    Investment[]
+  longTermSavings LongTermSaving[]
+  dividends      Dividend[]
+  annualBonuses  AnnualBonus[]
+}
+
+model BankAccount {
+  id             String       @id @default(uuid())
+  userId         String
+  name           String
+  owner          AccountOwner
+  currency       String       @default("ILS")
+  currentBalance Int          @default(0) // stored in agorot/cents
+  color          String       @default("#06B6D4")
+  icon           String       @default("bank")
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions   Transaction[]
+  recurringRules RecurringRule[]
+
+  @@index([userId])
+}
+
+model Transaction {
+  id              String          @id @default(uuid())
+  bankAccountId   String
+  amount          Int             // stored in agorot/cents
+  type            TransactionType
+  category        String
+  description     String          @default("")
+  date            DateTime
+  isRecurring     Boolean         @default(false)
+  recurringRuleId String?
+  createdAt       DateTime        @default(now())
+
+  bankAccount     BankAccount     @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  recurringRule   RecurringRule?  @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+
+  @@index([bankAccountId])
+  @@index([date])
+  @@index([category])
+}
+
+model RecurringRule {
+  id            String    @id @default(uuid())
+  userId        String
+  bankAccountId String
+  name          String
+  amount        Int       // stored in agorot/cents
+  type          TransactionType
+  category      String
+  frequency     Frequency
+  dayOfMonth    Int       @default(1)
+  startDate     DateTime
+  endDate       DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankAccount   BankAccount   @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  transactions  Transaction[]
+
+  @@index([userId])
+}
+
+model Category {
+  id     String       @id @default(uuid())
+  userId String
+  name   String
+  type   CategoryType
+  icon   String       @default("tag")
+  color  String       @default("#94A3B8")
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Investment {
+  id           String   @id @default(uuid())
+  userId       String
+  ticker       String
+  name         String
+  exchange     String   @default("NASDAQ")
+  quantity     Float
+  avgBuyPrice  Int      // stored in cents/agorot
+  currency     String   @default("USD")
+  purchaseDate DateTime
+  notes        String   @default("")
+  isActive     Boolean  @default(true)
+
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dividends    Dividend[]
+
+  @@index([userId])
+}
+
+model InvestmentSnapshot {
+  id         String   @id @default(uuid())
+  userId     String
+  totalValue Int      // in agorot (ILS equivalent)
+  date       DateTime @default(now())
+
+  @@index([userId, date])
+}
+
+model LongTermSaving {
+  id                   String      @id @default(uuid())
+  userId               String
+  type                 SavingsType
+  providerName         String
+  accountNumber        String?
+  currentValue         Int         @default(0) // agorot
+  lastUpdatedValue     DateTime    @default(now())
+  monthlyContribution  Int         @default(0) // agorot
+  employerContribution Int         @default(0) // agorot
+  totalDeposited       Int         @default(0) // agorot
+  startDate            DateTime
+  notes                String      @default("")
+
+  user                 User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  valueUpdates         SavingsValueUpdate[]
+
+  @@index([userId])
+}
+
+model SavingsValueUpdate {
+  id        String   @id @default(uuid())
+  savingId  String
+  value     Int      // agorot
+  date      DateTime @default(now())
+
+  saving    LongTermSaving @relation(fields: [savingId], references: [id], onDelete: Cascade)
+
+  @@index([savingId])
+}
+
+model Dividend {
+  id           String   @id @default(uuid())
+  userId       String
+  investmentId String?
+  source       String
+  grossAmount  Int      // cents/agorot
+  taxAmount    Int      // cents/agorot
+  netAmount    Int      // cents/agorot
+  currency     String   @default("USD")
+  paymentDate  DateTime
+  year         Int
+  notes        String   @default("")
+
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  investment   Investment? @relation(fields: [investmentId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([year])
+}
+
+model AnnualBonus {
+  id           String      @id @default(uuid())
+  userId       String
+  source       String
+  grossAmount  Int         // agorot
+  taxAmount    Int         // agorot
+  netAmount    Int         // agorot
+  expectedDate DateTime
+  actualDate   DateTime?
+  year         Int
+  status       BonusStatus @default(EXPECTED)
+  notes        String      @default("")
+
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([year])
+}
+
+model ExchangeRate {
+  id           String   @id @default(uuid())
+  fromCurrency String
+  toCurrency   String
+  rate         Float
+  updatedAt    DateTime @updatedAt
+
+  @@unique([fromCurrency, toCurrency])
+}

@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-navy-700;
+  }
+
+  body {
+    @apply bg-navy-900 text-white antialiased;
+  }
+
+  ::-webkit-scrollbar {
+    @apply w-2;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-navy-900;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-navy-700 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-navy-600;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-navy-800/50 backdrop-blur-sm border border-navy-700/50 rounded-card;
+  }
+
+  .skeleton {
+    @apply animate-pulse bg-navy-700/50 rounded;
+  }
+}
+
+/* Light mode */
+.light body,
+.light {
+  --bg-primary: #F8FAFC;
+  --bg-secondary: #FFFFFF;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --border-color: #E2E8F0;
+}
+
+.light .glass-card {
+  @apply bg-white/80 border-gray-200;
+}
+
+.light body {
+  @apply bg-slate-50 text-slate-900;
+}
