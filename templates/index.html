@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real Estate Tracker - Tel Aviv</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        header h1 { font-size: 24px; color: #f8fafc; }
+        header h1 span { color: #3b82f6; }
+
+        /* Stats bar */
+        .stats-bar {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 16px 20px;
+            min-width: 140px;
+            flex: 1;
+        }
+        .stat-card .label { font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-card .value { font-size: 28px; font-weight: 700; color: #f8fafc; margin-top: 4px; }
+        .stat-card.madlan .value { color: #22c55e; }
+        .stat-card.yad2 .value { color: #f59e0b; }
+        .stat-card.merged .value { color: #8b5cf6; }
+        .stat-card.changes .value { color: #ef4444; }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 8px 16px;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            background: #1e293b;
+            color: #e2e8f0;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        button:hover { background: #334155; border-color: #64748b; }
+        button.primary { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+        button.primary:hover { background: #2563eb; }
+        button.danger { background: #dc2626; border-color: #dc2626; }
+        button.danger:hover { background: #b91c1c; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .filter-tabs {
+            display: flex;
+            gap: 4px;
+            background: #1e293b;
+            padding: 4px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+        }
+        .filter-tab {
+            padding: 6px 14px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: #94a3b8;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .filter-tab.active { background: #3b82f6; color: #fff; }
+
+        /* Table */
+        .table-wrapper {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            text-align: right;
+            padding: 12px 16px;
+            font-size: 12px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #334155;
+            background: #0f172a;
+            position: sticky;
+            top: 0;
+        }
+        td {
+            padding: 12px 16px;
+            font-size: 14px;
+            border-bottom: 1px solid #1e293b;
+        }
+        tr:hover td { background: #334155; }
+
+        .source-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .source-badge.madlan { background: #166534; color: #86efac; }
+        .source-badge.yad2 { background: #92400e; color: #fcd34d; }
+        .source-badge.both { background: #5b21b6; color: #c4b5fd; }
+
+        .price { font-weight: 600; color: #f8fafc; }
+        .price-change { font-size: 11px; margin-top: 2px; }
+        .price-up { color: #ef4444; }
+        .price-down { color: #22c55e; }
+
+        a { color: #60a5fa; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        /* Merge indicator */
+        .merge-group {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #8b5cf6;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        /* Status toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 12px 24px;
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+        .toast.show { display: flex; align-items: center; gap: 12px; }
+        .toast.success { border-color: #22c55e; }
+        .toast.error { border-color: #ef4444; }
+
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2px solid #475569;
+            border-top-color: #3b82f6;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: inline-block;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Price history modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 24px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .modal h3 { margin-bottom: 16px; }
+        .modal .close-btn {
+            float: left;
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #334155;
+        }
+        .history-item:last-child { border: none; }
+
+        /* Merge selection */
+        .merge-checkbox {
+            width: 16px; height: 16px;
+            cursor: pointer;
+            accent-color: #8b5cf6;
+        }
+
+        /* Last run info */
+        .last-run {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .stat-card { min-width: 100px; }
+            .stat-card .value { font-size: 20px; }
+            th, td { padding: 8px 10px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Real Estate <span>Tracker</span> - Tel Aviv</h1>
+            <div style="display: flex; gap: 8px;">
+                <button class="primary" id="btnRefreshAll" onclick="startScrape('all')">
+                    Refresh All
+                </button>
+                <button onclick="startScrape('madlan')">Madlan</button>
+                <button onclick="startScrape('yad2')">Yad2</button>
+            </div>
+        </header>
+
+        <!-- Stats -->
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="label">Total Listings</div>
+                <div class="value" id="statTotal">{{ stats.total_active }}</div>
+            </div>
+            <div class="stat-card madlan">
+                <div class="label">Madlan</div>
+                <div class="value" id="statMadlan">{{ stats.madlan_count }}</div>
+            </div>
+            <div class="stat-card yad2">
+                <div class="label">Yad2</div>
+                <div class="value" id="statYad2">{{ stats.yad2_count }}</div>
+            </div>
+            <div class="stat-card merged">
+                <div class="label">Merged</div>
+                <div class="value" id="statMerged">{{ stats.merged_groups }}</div>
+            </div>
+            <div class="stat-card changes">
+                <div class="label">Price Changes</div>
+                <div class="value" id="statChanges">{{ stats.total_price_changes }}</div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+            <div class="filter-tabs">
+                <button class="filter-tab active" data-filter="all" onclick="setFilter('all', this)">All</button>
+                <button class="filter-tab" data-filter="madlan" onclick="setFilter('madlan', this)">Madlan</button>
+                <button class="filter-tab" data-filter="yad2" onclick="setFilter('yad2', this)">Yad2</button>
+                <button class="filter-tab" data-filter="merged" onclick="setFilter('merged', this)">Merged</button>
+            </div>
+            <button id="btnAutoMerge" onclick="autoMerge()">Auto-Merge</button>
+            <button id="btnManualMerge" onclick="manualMerge()" disabled>Merge Selected</button>
+            <span id="selectedCount" style="font-size: 12px; color: #64748b;"></span>
+        </div>
+
+        <!-- Table -->
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 30px;"></th>
+                        <th>Source</th>
+                        <th>Address</th>
+                        <th>Neighborhood</th>
+                        <th>Price (ILS)</th>
+                        <th>Rooms</th>
+                        <th>Size (sqm)</th>
+                        <th>Floor</th>
+                        <th>Type</th>
+                        <th>Link</th>
+                        <th style="width: 30px;"></th>
+                    </tr>
+                </thead>
+                <tbody id="listingsBody">
+                    <tr>
+                        <td colspan="11" style="text-align: center; padding: 40px; color: #64748b;">
+                            No listings yet. Click "Refresh All" to scrape data.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Recent runs -->
+        {% if runs %}
+        <div style="margin-top: 24px;">
+            <h3 style="font-size: 14px; color: #94a3b8; margin-bottom: 8px;">Recent Scrape Runs</h3>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                {% for run in runs %}
+                <div style="background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 8px 12px; font-size: 12px;">
+                    <span style="color: {% if run.status == 'completed' %}#22c55e{% elif run.status == 'failed' %}#ef4444{% else %}#f59e0b{% endif %};">
+                        {{ run.status }}
+                    </span>
+                    | {{ run.source or 'all' }}
+                    | {{ run.listings_found }} found
+                    | {{ run.new_listings }} new
+                    | {{ run.price_changes }} changes
+                    <div class="last-run">{{ run.started_at[:16] if run.started_at else '' }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Price History Modal -->
+    <div class="modal-overlay" id="priceModal">
+        <div class="modal">
+            <button class="close-btn" onclick="closePriceModal()">&times;</button>
+            <h3 id="priceModalTitle">Price History</h3>
+            <div id="priceModalBody"></div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">
+        <span class="spinner" id="toastSpinner"></span>
+        <span id="toastText"></span>
+    </div>
+
+    <script>
+        let currentFilter = 'all';
+        let allListings = [];
+        let selectedIds = new Set();
+
+        // Format price
+        function fmtPrice(p) {
+            if (!p) return '-';
+            return new Intl.NumberFormat('he-IL', {style: 'currency', currency: 'ILS', maximumFractionDigits: 0}).format(p);
+        }
+
+        // Format date
+        function fmtDate(d) {
+            if (!d) return '';
+            return d.substring(0, 10);
+        }
+
+        // Show toast
+        function showToast(msg, type = 'info', showSpinner = false) {
+            const toast = document.getElementById('toast');
+            const text = document.getElementById('toastText');
+            const spinner = document.getElementById('toastSpinner');
+            text.textContent = msg;
+            spinner.style.display = showSpinner ? 'inline-block' : 'none';
+            toast.className = 'toast show' + (type !== 'info' ? ' ' + type : '');
+            if (type !== 'info' || !showSpinner) {
+                setTimeout(() => toast.className = 'toast', 3000);
+            }
+        }
+
+        function hideToast() {
+            document.getElementById('toast').className = 'toast';
+        }
+
+        // Fetch and render listings
+        async function loadListings() {
+            try {
+                const sourceParam = (currentFilter === 'all' || currentFilter === 'merged') ? '' : `?source=${currentFilter}`;
+                const res = await fetch(`/api/listings${sourceParam}`);
+                allListings = await res.json();
+
+                if (currentFilter === 'merged') {
+                    const mergedRes = await fetch('/api/listings/merged');
+                    const mergedData = await mergedRes.json();
+                    renderMergedView(mergedData);
+                } else {
+                    renderTable(allListings);
+                }
+            } catch (e) {
+                console.error('Failed to load listings:', e);
+            }
+        }
+
+        function renderTable(listings) {
+            const tbody = document.getElementById('listingsBody');
+
+            if (!listings.length) {
+                tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; padding: 40px; color: #64748b;">
+                    No listings found. Click "Refresh All" to scrape data.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = listings.map(l => `
+                <tr data-id="${l.id}" data-merge="${l.merge_group_id || ''}">
+                    <td><input type="checkbox" class="merge-checkbox" value="${l.id}" onchange="toggleSelect(${l.id})"></td>
+                    <td>
+                        <span class="source-badge ${l.source}">${l.source}</span>
+                        ${l.merge_group_id ? '<span class="merge-group" title="Merged #' + l.merge_group_id + '"></span>' : ''}
+                    </td>
+                    <td>${l.address || l.street || '-'}</td>
+                    <td>${l.neighborhood || '-'}</td>
+                    <td>
+                        <div class="price">${fmtPrice(l.price)}</div>
+                    </td>
+                    <td>${l.rooms || '-'}</td>
+                    <td>${l.size_sqm || '-'}</td>
+                    <td>${l.floor != null ? l.floor : '-'}</td>
+                    <td>${l.property_type || '-'}</td>
+                    <td>${l.url ? `<a href="${l.url}" target="_blank">View</a>` : '-'}</td>
+                    <td>
+                        <button style="padding: 2px 8px; font-size: 11px;" onclick="showPriceHistory(${l.id}, '${(l.address || '').replace(/'/g, "\\'")}')">
+                            History
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderMergedView(data) {
+            const tbody = document.getElementById('listingsBody');
+            let html = '';
+
+            // Merged groups
+            for (const [gid, group] of Object.entries(data.merged_groups)) {
+                html += `<tr style="background: #1a1a2e;"><td colspan="11" style="padding: 8px 16px; font-size: 12px; color: #8b5cf6; font-weight: 600;">
+                    Merge Group #${gid} (${group.length} listings)
+                </td></tr>`;
+                for (const l of group) {
+                    html += `
+                    <tr data-id="${l.id}" style="background: rgba(139,92,246,0.05);">
+                        <td><input type="checkbox" class="merge-checkbox" value="${l.id}" onchange="toggleSelect(${l.id})"></td>
+                        <td><span class="source-badge ${l.source}">${l.source}</span></td>
+                        <td>${l.address || l.street || '-'}</td>
+                        <td>${l.neighborhood || '-'}</td>
+                        <td><div class="price">${fmtPrice(l.price)}</div></td>
+                        <td>${l.rooms || '-'}</td>
+                        <td>${l.size_sqm || '-'}</td>
+                        <td>${l.floor != null ? l.floor : '-'}</td>
+                        <td>${l.property_type || '-'}</td>
+                        <td>${l.url ? `<a href="${l.url}" target="_blank">View</a>` : '-'}</td>
+                        <td>
+                            <button style="padding: 2px 8px; font-size: 11px;" onclick="showPriceHistory(${l.id}, '${(l.address || '').replace(/'/g, "\\'")}')">History</button>
+                        </td>
+                    </tr>`;
+                }
+            }
+
+            // Unmerged
+            if (data.unmerged.length > 0) {
+                html += `<tr style="background: #1a1a2e;"><td colspan="11" style="padding: 8px 16px; font-size: 12px; color: #64748b;">
+                    Unmerged Listings (${data.unmerged.length})
+                </td></tr>`;
+                for (const l of data.unmerged) {
+                    html += `
+                    <tr data-id="${l.id}">
+                        <td><input type="checkbox" class="merge-checkbox" value="${l.id}" onchange="toggleSelect(${l.id})"></td>
+                        <td><span class="source-badge ${l.source}">${l.source}</span></td>
+                        <td>${l.address || l.street || '-'}</td>
+                        <td>${l.neighborhood || '-'}</td>
+                        <td><div class="price">${fmtPrice(l.price)}</div></td>
+                        <td>${l.rooms || '-'}</td>
+                        <td>${l.size_sqm || '-'}</td>
+                        <td>${l.floor != null ? l.floor : '-'}</td>
+                        <td>${l.property_type || '-'}</td>
+                        <td>${l.url ? `<a href="${l.url}" target="_blank">View</a>` : '-'}</td>
+                        <td>
+                            <button style="padding: 2px 8px; font-size: 11px;" onclick="showPriceHistory(${l.id}, '${(l.address || '').replace(/'/g, "\\'")}')">History</button>
+                        </td>
+                    </tr>`;
+                }
+            }
+
+            if (!html) {
+                html = `<tr><td colspan="11" style="text-align: center; padding: 40px; color: #64748b;">No listings found.</td></tr>`;
+            }
+
+            tbody.innerHTML = html;
+        }
+
+        // Filter tabs
+        function setFilter(filter, btn) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            selectedIds.clear();
+            updateMergeButton();
+            loadListings();
+        }
+
+        // Selection for manual merge
+        function toggleSelect(id) {
+            if (selectedIds.has(id)) {
+                selectedIds.delete(id);
+            } else {
+                selectedIds.add(id);
+            }
+            updateMergeButton();
+        }
+
+        function updateMergeButton() {
+            const btn = document.getElementById('btnManualMerge');
+            const count = document.getElementById('selectedCount');
+            btn.disabled = selectedIds.size < 2;
+            count.textContent = selectedIds.size > 0 ? `${selectedIds.size} selected` : '';
+        }
+
+        // Scrape
+        async function startScrape(source) {
+            showToast(`Scraping ${source}...`, 'info', true);
+            try {
+                const res = await fetch('/api/scrape', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({source})
+                });
+                const data = await res.json();
+                if (data.error) {
+                    showToast(data.error, 'error');
+                    return;
+                }
+                // Poll for completion
+                pollScrapeStatus();
+            } catch (e) {
+                showToast('Failed to start scrape', 'error');
+            }
+        }
+
+        async function pollScrapeStatus() {
+            const check = async () => {
+                try {
+                    const res = await fetch('/api/scrape/status');
+                    const data = await res.json();
+                    if (data.running) {
+                        setTimeout(check, 2000);
+                    } else {
+                        hideToast();
+                        showToast('Scrape completed!', 'success');
+                        loadListings();
+                        refreshStats();
+                    }
+                } catch (e) {
+                    setTimeout(check, 3000);
+                }
+            };
+            setTimeout(check, 2000);
+        }
+
+        // Stats refresh
+        async function refreshStats() {
+            try {
+                const res = await fetch('/api/stats');
+                const s = await res.json();
+                document.getElementById('statTotal').textContent = s.total_active;
+                document.getElementById('statMadlan').textContent = s.madlan_count;
+                document.getElementById('statYad2').textContent = s.yad2_count;
+                document.getElementById('statMerged').textContent = s.merged_groups;
+                document.getElementById('statChanges').textContent = s.total_price_changes;
+            } catch (e) {}
+        }
+
+        // Auto merge
+        async function autoMerge() {
+            showToast('Running auto-merge...', 'info', true);
+            try {
+                const res = await fetch('/api/auto-merge', {method: 'POST'});
+                const data = await res.json();
+                hideToast();
+                showToast(`Merged ${data.merged_count} groups`, 'success');
+                loadListings();
+                refreshStats();
+            } catch (e) {
+                showToast('Auto-merge failed', 'error');
+            }
+        }
+
+        // Manual merge
+        async function manualMerge() {
+            const ids = Array.from(selectedIds);
+            try {
+                const res = await fetch('/api/merge', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({listing_ids: ids})
+                });
+                const data = await res.json();
+                showToast(`Merged into group #${data.group_id}`, 'success');
+                selectedIds.clear();
+                updateMergeButton();
+                loadListings();
+                refreshStats();
+            } catch (e) {
+                showToast('Merge failed', 'error');
+            }
+        }
+
+        // Price history
+        async function showPriceHistory(id, address) {
+            document.getElementById('priceModalTitle').textContent = `Price History: ${address}`;
+            document.getElementById('priceModalBody').innerHTML = '<div style="text-align: center; padding: 20px;"><span class="spinner"></span></div>';
+            document.getElementById('priceModal').classList.add('show');
+
+            try {
+                const res = await fetch(`/api/listings/${id}/price-history`);
+                const history = await res.json();
+                const body = document.getElementById('priceModalBody');
+
+                if (!history.length) {
+                    body.innerHTML = '<p style="color: #64748b; text-align: center; padding: 20px;">No price history recorded yet.</p>';
+                    return;
+                }
+
+                let html = '';
+                for (let i = 0; i < history.length; i++) {
+                    const h = history[i];
+                    let change = '';
+                    if (i > 0) {
+                        const diff = h.price - history[i-1].price;
+                        if (diff > 0) change = `<span class="price-up">+${fmtPrice(diff)}</span>`;
+                        else if (diff < 0) change = `<span class="price-down">${fmtPrice(diff)}</span>`;
+                    }
+                    html += `<div class="history-item">
+                        <span>${fmtDate(h.recorded_at)}</span>
+                        <span>${fmtPrice(h.price)} ${change}</span>
+                    </div>`;
+                }
+                body.innerHTML = html;
+            } catch (e) {
+                document.getElementById('priceModalBody').innerHTML = '<p style="color: #ef4444;">Failed to load history</p>';
+            }
+        }
+
+        function closePriceModal() {
+            document.getElementById('priceModal').classList.remove('show');
+        }
+
+        // Close modal on overlay click
+        document.getElementById('priceModal').addEventListener('click', function(e) {
+            if (e.target === this) closePriceModal();
+        });
+
+        // Escape key closes modal
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closePriceModal();
+        });
+
+        // Initial load
+        loadListings();
+    </script>
+</body>
+</html>
